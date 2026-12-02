@@ -48,6 +48,17 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+    padding-bottom: 100px;
+  }
+
+  /* Indicador de onde o bloco será solto */
+  .drop-indicator {
+    height: 4px;
+    background: #ff9800;
+    border-radius: 2px;
+    margin-bottom: 4px;
+    width: 100%;
+    display: none;
   }
 
   .block-wrapper {
@@ -432,7 +443,9 @@
     </div>
   </div>
 
-  <div id="workspace"></div>
+  <div id="workspace">
+    <div id="dropIndicator" class="drop-indicator"></div>
+  </div>
   <div class="fab" onclick="togglePalette()">+</div>
   
   <div id="toastError">Erro!</div>
@@ -722,22 +735,71 @@ function removeFromParent(id) {
 }
 
 const workspace = document.getElementById('workspace');
+const dropIndicator = document.getElementById('dropIndicator');
 
-workspace.ondragover = (e) => e.preventDefault();
+workspace.ondragover = (e) => {
+  e.preventDefault();
+  const afterElement = getDragAfterElement(workspace, e.clientY);
+  if (afterElement == null) {
+    workspace.appendChild(dropIndicator);
+    dropIndicator.style.display = 'block';
+    workspace.appendChild(dropIndicator);
+  } else {
+    dropIndicator.style.display = 'block';
+    workspace.insertBefore(dropIndicator, afterElement);
+  }
+};
+
+workspace.ondragleave = (e) => {
+  if (e.relatedTarget && !workspace.contains(e.relatedTarget)) {
+    dropIndicator.style.display = 'none';
+  }
+};
+
 workspace.ondrop = (e) => {
   e.preventDefault();
+  dropIndicator.style.display = 'none';
   if (!dragInfo) return;
-  
-  if (dragInfo.type === 'new') {
-    blocks.push(createBlockData(dragInfo.typeKey));
-  } else {
-    removeFromParent(dragInfo.blockData.id);
-    blocks.push(dragInfo.blockData);
+
+  let insertIndex = blocks.length;
+  const children = Array.from(workspace.children).filter(c => c.classList.contains('block-wrapper'));
+  const dropY = e.clientY;
+
+  for (let i = 0; i < children.length; i++) {
+    const rect = children[i].getBoundingClientRect();
+    if (dropY < rect.top + rect.height / 2) {
+      insertIndex = i;
+      break;
+    }
   }
+
+  if (dragInfo.type === 'new') {
+    blocks.splice(insertIndex, 0, createBlockData(dragInfo.typeKey));
+  } else {
+    const b = dragInfo.blockData;
+    const currentIndex = blocks.findIndex(x => x.id === b.id);
+    removeFromParent(b.id);
+    if (currentIndex > -1 && currentIndex < insertIndex) insertIndex--;
+    blocks.splice(insertIndex, 0, b);
+  }
+  
   dragInfo = null;
   renderWorkspace();
   saveHistory();
 };
+
+function getDragAfterElement(container, y) {
+  const draggableElements = [...container.querySelectorAll('.block-wrapper:not(.dragging)')];
+  return draggableElements.reduce((closest, child) => {
+    const box = child.getBoundingClientRect();
+    const offset = y - box.top - box.height / 2;
+    if (offset < 0 && offset > closest.offset) {
+      return { offset: offset, element: child };
+    } else {
+      return closest;
+    }
+  }, { offset: Number.NEGATIVE_INFINITY }).element;
+}
 
 function dropInNested(ev, parentId) {
   ev.preventDefault();
@@ -799,9 +861,15 @@ function insertFunc(code) {
 }
 
 function renderWorkspace() {
+  const currentBlocks = [...blocks];
   workspace.innerHTML = '';
-  if (blocks.length === 0) {
-    workspace.innerHTML = '<div style="color:#aaa; text-align:center; margin-top:50px; font-size:14px; width:100%;">Adicione blocos tocando no +</div>';
+  workspace.appendChild(dropIndicator);
+
+  if (currentBlocks.length === 0) {
+    const emptyDiv = document.createElement('div');
+    emptyDiv.style.cssText = 'color:#aaa; text-align:center; margin-top:50px; font-size:14px; width:100%; pointer-events:none;';
+    emptyDiv.innerText = 'Adicione blocos tocando no +';
+    workspace.appendChild(emptyDiv);
     return;
   }
 
@@ -915,7 +983,7 @@ function renderWorkspace() {
     return wrapper;
   };
 
-  blocks.forEach((b, i) => workspace.appendChild(createBlockElement(b, i)));
+  currentBlocks.forEach((b, i) => workspace.appendChild(createBlockElement(b, i)));
 }
 
 function generateScript() {
