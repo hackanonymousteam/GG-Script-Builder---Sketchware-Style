@@ -87,7 +87,7 @@
 
   .block.has-error { border: 2px solid #ff0000; box-shadow: 0 0 8px rgba(255,0,0,0.5); }
 
-  .block::before {
+  .block:not(.block-c-shape)::before {
     content: '';
     position: absolute;
     top: -8px; left: 20px;
@@ -100,7 +100,7 @@
     z-index: 2;
   }
   
-  .block::after {
+  .block:not(.block-c-shape)::after {
     content: '';
     position: absolute;
     bottom: -8px; left: 20px;
@@ -182,7 +182,7 @@
 
   .slot-string { background: #e3f2fd; border-color: #1976d2; }
   .slot-number { background: #e8f5e9; border-color: #388e3c; }
-  .slot-raw { background: #fce4ec; border-color: #c2185b; } 
+  .slot-raw { background: #fce4ec; border-color: #c2185b; }
 
   .block-input {
     background: transparent;
@@ -209,6 +209,58 @@
     font-weight: 600;
   }
   .block-dropdown option { color: #333; }
+
+  .btn-add-input {
+    background: #4caf50;
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 18px; height: 18px;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: 4px;
+    padding: 0;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  }
+  .btn-add-input:active { transform: scale(0.9); }
+
+  #functionMenu, #boolMenu, #confirmModal {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.6);
+    z-index: 3000;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+  .function-content {
+    background: #fff;
+    border-radius: 10px;
+    padding: 20px;
+    width: 100%;
+    max-width: 350px;
+  }
+  .function-content h3 { color: #0084c7; margin-bottom: 15px; font-size: 16px; text-align: center; }
+  .func-btn {
+    display: block; width: 100%;
+    padding: 10px;
+    margin-bottom: 8px;
+    background: #f0f0f0;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    text-align: left;
+    font-family: 'Consolas', monospace;
+    font-size: 13px;
+    font-weight: bold;
+    color: #333;
+    cursor: pointer;
+  }
+  .func-btn:active { background: #e0e0e0; }
 
   #paletteOverlay {
     position: fixed;
@@ -376,7 +428,7 @@
       <svg id="btnUndo" onclick="undo()" class="disabled" viewBox="0 0 24 24"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg>
       <svg id="btnRedo" onclick="redo()" class="disabled" viewBox="0 0 24 24"><path d="M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.65 0-8.58 3.03-9.96 7.22L3.9 16c1.05-3.19 4.05-5.5 7.6-5.5 1.95 0 3.73.72 5.12 1.88L13 16h9V7l-3.6 3.6z"/></svg>
       <svg onclick="generateScript()" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-      <svg onclick="clearWorkspace()" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+      <svg onclick="showClearConfirm()" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
     </div>
   </div>
 
@@ -384,6 +436,38 @@
   <div class="fab" onclick="togglePalette()">+</div>
   
   <div id="toastError">Erro!</div>
+
+  <div id="confirmModal">
+    <div class="function-content" style="text-align:center;">
+      <h3>Apagar Blocos?</h3>
+      <p style="font-size:14px; color:#666; margin-bottom:20px;">Isso removerá todos os blocos do script. Tem certeza?</p>
+      <div style="display:flex; gap:10px;">
+        <button class="func-btn" style="background:#e0e0e0; text-align:center; margin:0;" onclick="closeConfirm()">Cancelar</button>
+        <button class="func-btn" style="background:#f44336; color:white; border-color:#d32f2f; text-align:center; margin:0;" onclick="executeClear()">Apagar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="functionMenu">
+    <div class="function-content">
+      <h3>Inserir Expressão (Print)</h3>
+      <button class="func-btn" onclick="insertFunc('os.time()')">os.time()</button>
+      <button class="func-btn" onclick="insertFunc('os.date()')">os.date()</button>
+      <button class="func-btn" onclick="insertFunc('math.random(1, 100)')">math.random(1, 100)</button>
+      <button class="func-btn" onclick="insertFunc('math.floor(1.5)')">math.floor(1.5)</button>
+      <button class="func-btn" onclick="insertFunc('gg.getTargetPackage()')">gg.getTargetPackage()</button>
+      <button class="func-btn" style="background:#ffcdd2; border-color:#f44336; color:#f44336; margin-top:10px;" onclick="closeMenus()">Cancelar</button>
+    </div>
+  </div>
+
+  <div id="boolMenu">
+    <div class="function-content">
+      <h3>Inserir Booleano</h3>
+      <button class="func-btn" style="background:#fce4ec; border-color:#c2185b; color:#c2185b;" onclick="insertFunc('true')">true</button>
+      <button class="func-btn" style="background:#fce4ec; border-color:#c2185b; color:#c2185b;" onclick="insertFunc('false')">false</button>
+      <button class="func-btn" style="background:#ffcdd2; border-color:#f44336; color:#f44336; margin-top:10px;" onclick="closeMenus()">Cancelar</button>
+    </div>
+  </div>
 
   <div id="paletteOverlay" onclick="closePalette(event)">
     <div id="palette" onclick="event.stopPropagation()">
@@ -431,13 +515,13 @@ const GG_RANGES = ['gg.REGION_ANONYMOUS', 'gg.REGION_ASHMEM', 'gg.REGION_BAD', '
 const IO_MODES = ['"r"', '"w"', '"a"', '"r+"', '"w+"', '"a+"', '"rb"', '"wb"'];
 
 const BLOCK_DEFS = {
-  'if': { cat: 'ctrl', label: 'if', shape: 'open', fields: [{k:'cond', type:'value', valType:'bool', val:'true'}] },
-  'while': { cat: 'ctrl', label: 'while', shape: 'open', fields: [{k:'cond', type:'value', valType:'bool', val:'true'}] },
+  'if': { cat: 'ctrl', label: 'if', shape: 'open', fields: [{k:'cond', type:'value', valType:'raw', val:'true'}] },
+  'while': { cat: 'ctrl', label: 'while', shape: 'open', fields: [{k:'cond', type:'value', valType:'raw', val:'true'}] },
   'function': { cat: 'ctrl', label: 'to', shape: 'open', fields: [{k:'name', type:'text', val:'funcao'}] },
   'callFunc': { cat: 'ctrl', label: 'call', fields: [{k:'name', type:'text', val:'funcao'}] },
   'end': { cat: 'ctrl', label: 'end', shape: 'close', fields: [] },
 
-  'setVar': { cat: 'var', label: 'set', fields: [{k:'name', type:'text', val:'var'}, {k:'val', type:'value', valType:'any', val:'0'}] },
+  'setVar': { cat: 'var', label: 'set', fields: [{k:'name', type:'text', val:'var'}, {k:'val', type:'value', valType:'raw', val:'0'}] },
   'print': { cat: 'var', label: 'print', fields: [{k:'val', type:'value', valType:'raw', val:'"Olá"'}] },
   
   'setRanges': { cat: 'func', label: 'setRanges', fields: [{k:'range', type:'select', val:'gg.REGION_ANONYMOUS', opts: GG_RANGES}] },
@@ -461,7 +545,7 @@ const BLOCK_DEFS = {
   'toast': { cat: 'func', label: 'toast', fields: [{k:'text', type:'value', valType:'string', val:'Activated'}] },
   'sleep': { cat: 'func', label: 'sleep', fields: [{k:'ms', type:'value', valType:'int', val:'500'}] },
   'alert': { cat: 'func', label: 'alert', fields: [{k:'text', type:'value', valType:'string', val:'Aviso'}] },
-  'setVisible': { cat: 'func', label: 'setVisible', fields: [{k:'v', type:'value', valType:'bool', val:'false'}] },
+  'setVisible': { cat: 'func', label: 'setVisible', fields: [{k:'v', type:'value', valType:'raw', val:'false'}] },
 
   'ioOpen': { cat: 'lua', label: 'io.open', fields: [
     {k:'file', type:'value', valType:'string', val:'/sdcard/file.txt'},
@@ -469,15 +553,6 @@ const BLOCK_DEFS = {
   ]},
   'ioRead': { cat: 'lua', label: 'file:read()', fields: [{k:'var', type:'text', val:'file'}] },
   'ioClose': { cat: 'lua', label: 'file:close()', fields: [{k:'var', type:'text', val:'file'}] },
-  
-  'mathRandom': { cat: 'lua', label: 'math.random', fields: [{k:'min', type:'value', valType:'int', val:'1'}, {k:'max', type:'value', valType:'int', val:'100'}] },
-  'mathFloor': { cat: 'lua', label: 'math.floor', fields: [{k:'val', type:'value', valType:'string', val:'1.5'}] },
-  
-  'strLen': { cat: 'lua', label: 'string.len', fields: [{k:'val', type:'value', valType:'string', val:'texto'}] },
-  'strUpper': { cat: 'lua', label: 'string.upper', fields: [{k:'val', type:'value', valType:'string', val:'texto'}] },
-
-  'osTime': { cat: 'lua', label: 'os.time()', fields: [] },
-  'osDate': { cat: 'lua', label: 'os.date', fields: [{k:'format', type:'value', valType:'string', val:'%Y-%m-%d'}] },
 };
 
 const CATEGORIES = { 'ctrl': 'Controle', 'var': 'Variáveis', 'func': 'GameGuardian', 'lua': 'Lua Nativo' };
@@ -487,6 +562,7 @@ let dragInfo = null;
 let currentCat = 'var';
 let history = [];
 let historyIndex = -1;
+let activeInputField = null;
 
 function saveHistory() {
   if (historyIndex < history.length - 1) history = history.slice(0, historyIndex + 1);
@@ -504,8 +580,10 @@ function redo() {
 }
 
 function updateHistoryButtons() {
-  document.getElementById('btnUndo').className = historyIndex > 0 ? '' : 'disabled';
-  document.getElementById('btnRedo').className = historyIndex < history.length - 1 ? '' : 'disabled';
+  const btnU = document.getElementById('btnUndo');
+  const btnR = document.getElementById('btnRedo');
+  if (btnU) btnU.classList.toggle('disabled', historyIndex <= 0);
+  if (btnR) btnR.classList.toggle('disabled', historyIndex >= history.length - 1);
 }
 
 function validateWorkspace() {
@@ -534,17 +612,22 @@ function validateWorkspace() {
         errors.push(`Bloco #${index + 1} (${def.label}): Campo "${f.k}" vazio.`);
       }
       if (f.valType === 'int' && isNaN(parseInt(val))) {
-        errors.push(`Bloco #${index + 1} (${def.label}): Campo "${f.k}" deve ser inteiro.`);
+        errors.push(`Bloco #${index + 1} (${def.label}): Campo "${f.k}" deve ser inteiro. Valor: "${val}".`);
       }
     });
+
+    if (b.type === 'getResults') {
+      if (!/^\d+$/.test(String(b.fields.val).trim())) {
+        errors.push(`Bloco #${index + 1} (getResults): Deve ser um número inteiro. Valor: "${b.fields.val}".`);
+      }
+    }
 
     if (b.type === 'print' && b.fields.val) {
       const v = b.fields.val.trim();
       const hasQuotes = (v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"));
       const isFunc = v.includes('(') && v.includes(')');
-      
-      if (!hasQuotes && !isFunc && !isNaN(parseFloat(v)) === false) {
-        errors.push(`Bloco #${index + 1} (print): Textos devem estar entre aspas (ex: "oi").`);
+      if (!hasQuotes && !isFunc && !isNaN(parseFloat(v)) === false && v !== 'true' && v !== 'false') {
+        errors.push(`Bloco #${index + 1} (print): Textos devem estar entre aspas.`);
       }
     }
 
@@ -565,8 +648,8 @@ function validateWorkspace() {
       }
     }
 
-    if (['toast', 'alert', 'ioOpen', 'ioRead', 'ioClose', 'strLen', 'strUpper', 'osDate', 'setVar'].includes(b.type)) {
-      const strFields = ['text', 'file', 'var', 'val', 'format'];
+    if (['toast', 'alert', 'ioOpen', 'ioRead', 'ioClose'].includes(b.type)) {
+      const strFields = ['text', 'file', 'var'];
       strFields.forEach(key => {
         if (b.fields[key] && b.fields[key].toString().includes('"')) {
           errors.push(`Bloco #${index + 1} (${def.label}): O campo "${key}" não pode conter aspas duplas.`);
@@ -596,7 +679,6 @@ function validateWorkspace() {
         errors.push(`Bloco #${index + 1} (editAll): Precisa de getResults antes.`);
       }
     }
-
     if (b.type === 'ioRead') {
       const varName = (b.fields.var || '').trim();
       if (!openFiles.includes(varName) && !openFiles.some(f => f.includes(varName))) {
@@ -694,6 +776,28 @@ function startDragBlock(ev, id) {
   setTimeout(() => ghost.remove(), 0);
 }
 
+function openFunctionMenu(blockId, fieldKey, isPrint) {
+  activeInputField = { blockId, fieldKey };
+  document.getElementById(isPrint ? 'functionMenu' : 'boolMenu').style.display = 'flex';
+}
+
+function closeMenus() {
+  document.getElementById('functionMenu').style.display = 'none';
+  document.getElementById('boolMenu').style.display = 'none';
+  activeInputField = null;
+}
+
+function insertFunc(code) {
+  if (!activeInputField) return;
+  const block = findBlock(activeInputField.blockId);
+  if (block) {
+    block.fields[activeInputField.fieldKey] = code;
+    renderWorkspace();
+    saveHistory();
+  }
+  closeMenus();
+}
+
 function renderWorkspace() {
   workspace.innerHTML = '';
   if (blocks.length === 0) {
@@ -769,7 +873,7 @@ function renderWorkspace() {
         
         const icon = document.createElement('span');
         icon.style.cssText = 'margin-right:4px; font-size:10px; font-weight:bold; opacity:0.6;';
-        icon.textContent = f.valType === 'string' ? 'T' : (f.valType === 'raw' ? '?' : '#');
+        icon.textContent = f.valType === 'string' ? 'T' : (f.valType === 'raw' ? '{}' : '#');
         slot.appendChild(icon);
 
         const inp = document.createElement('input');
@@ -778,6 +882,18 @@ function renderWorkspace() {
         inp.style.width = Math.max(20, inp.value.length * 6) + 'px';
         inp.oninput = (e) => { b.fields[f.k] = e.target.value; inp.style.width = Math.max(20, e.target.value.length * 6) + 'px'; };
         slot.appendChild(inp);
+
+        if (f.valType === 'raw' || f.valType === 'any') {
+          const btn = document.createElement('button');
+          btn.className = 'btn-add-input';
+          btn.innerHTML = '+';
+          btn.onclick = (e) => { 
+            e.stopPropagation(); 
+            openFunctionMenu(b.id, f.k, b.type === 'print'); 
+          };
+          slot.appendChild(btn);
+        }
+
         content.appendChild(slot);
       }
     });
@@ -849,15 +965,6 @@ function generateScript() {
         case 'ioRead': code += `${indent}local content = ${f.var}:read("*a")\n`; break;
         case 'ioClose': code += `${indent}${f.var}:close()\n`; break;
 
-        case 'mathRandom': code += `${indent}math.random(${f.min}, ${f.max})\n`; break;
-        case 'mathFloor': code += `${indent}math.floor(${f.val})\n`; break;
-
-        case 'strLen': code += `${indent}string.len("${f.val}")\n`; break;
-        case 'strUpper': code += `${indent}string.upper("${f.val}")\n`; break;
-
-        case 'osTime': code += `${indent}os.time()\n`; break;
-        case 'osDate': code += `${indent}os.date("${f.format}")\n`; break;
-
         default: code += `${indent}-- Bloco ${b.type} sem gerador\n`;
       }
 
@@ -926,12 +1033,19 @@ function renderPaletteItems() {
   });
 }
 
-function clearWorkspace() {
-  if (confirm('Apagar todos os blocos?')) {
-    blocks = [];
-    renderWorkspace();
-    saveHistory();
-  }
+function showClearConfirm() {
+  document.getElementById('confirmModal').style.display = 'flex';
+}
+
+function closeConfirm() {
+  document.getElementById('confirmModal').style.display = 'none';
+}
+
+function executeClear() {
+  blocks = [];
+  renderWorkspace();
+  saveHistory();
+  closeConfirm();
 }
 
 function initExample() {
