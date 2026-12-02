@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>GG Script Builder - Sketchware Style</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  
+  body {
+    font-family: 'Roboto', sans-serif;
+    background-color: #f7f7f7;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .top-bar {
+    background: #0084c7;
+    color: white;
+    height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 15px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    z-index: 10;
+    flex-shrink: 0;
+  }
+  .top-bar h1 { font-size: 15px; font-weight: 500; }
+  .top-bar .icons { display: flex; gap: 15px; font-size: 20px; cursor: pointer; align-items: center;}
+  .top-bar .icons svg { width: 24px; height: 24px; fill: currentColor; transition: opacity 0.2s; }
+  .top-bar .icons svg.disabled { opacity: 0.3; pointer-events: none; }
+
+  #workspace {
+    flex: 1;
+    padding: 20px 15px;
+    overflow-y: auto;
+    background-color: #fff;
+    background-image: radial-gradient(#ddd 1.5px, transparent 1.5px);
+    background-size: 20px 20px;
+    position: relative;
+    touch-action: pan-y;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .block-wrapper {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    margin-bottom: -8px;
+    width: fit-content;
+    min-width: 150px;
+    max-width: 100%;
+    cursor: grab;
+    z-index: 1;
+  }
+
+  .block {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #fff;
+    border-radius: 6px;
+    position: relative;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    border: 1px solid rgba(0,0,0,0.3);
+    min-height: 34px;
+    width: 100%;
+    transition: border-color 0.2s;
+  }
+
+  .block-ctrl { background: #e6a100; } 
+  .block-var  { background: #d35400; } 
+  .block-func { background: #00a8b5; } 
+  .block-lua  { background: #1976d2; } 
+  .block-end  { background: #e6a100; border-radius: 6px; min-height: 40px; } 
+
+  .block.has-error { border: 2px solid #ff0000; box-shadow: 0 0 8px rgba(255,0,0,0.5); }
+
+  .block::before {
+    content: '';
+    position: absolute;
+    top: -8px; left: 20px;
+    width: 20px; height: 8px;
+    background-color: inherit;
+    border-radius: 4px 4px 0 0;
+    border: 1px solid rgba(0,0,0,0.3);
+    border-bottom: none;
+    box-shadow: inset 0 2px 2px rgba(255,255,255,0.3);
+    z-index: 2;
+  }
+  
+  .block::after {
+    content: '';
+    position: absolute;
+    bottom: -8px; left: 20px;
+    width: 20px; height: 8px;
+    background-color: #fff; 
+    border-radius: 0 0 4px 4px;
+    border: 1px solid rgba(0,0,0,0.1);
+    border-top: none;
+    z-index: 1;
+  }
+
+  .block-c-shape {
+    border-radius: 6px;
+    display: block;
+    padding-bottom: 8px;
+    position: relative;
+  }
+  
+  .block-c-shape::after {
+    content: '';
+    position: absolute;
+    bottom: -8px; left: 20px;
+    width: 20px; height: 8px;
+    background-color: #fff; 
+    border-radius: 0 0 4px 4px;
+    border: 1px solid rgba(0,0,0,0.1);
+    border-top: none;
+    z-index: 1;
+  }
+
+  .nested-area {
+    margin-left: 16px;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    border: none;
+    background: transparent;
+    position: relative;
+  }
+
+  .nested-area > .block-wrapper:first-child { margin-top: -8px; }
+
+  .block-end-style {
+    padding: 8px 12px;
+    min-height: 40px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+  }
+
+  .value-slot {
+    display: inline-flex;
+    align-items: center;
+    background: #fff;
+    color: #333;
+    border-radius: 12px;
+    padding: 2px 8px;
+    margin: 0 6px;
+    font-size: 11px;
+    min-height: 22px;
+    border: 2px solid #777; 
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+    position: relative;
+    vertical-align: middle;
+  }
+  
+  .value-slot::before {
+    content: '';
+    position: absolute;
+    left: -8px; top: 50%;
+    transform: translateY(-50%);
+    width: 8px; height: 14px;
+    background: inherit;
+    border-radius: 4px 0 0 4px;
+    border: 2px solid #777;
+    border-right: none;
+    box-shadow: inset 1px 1px 2px rgba(0,0,0,0.1);
+  }
+
+  .slot-string { background: #e3f2fd; border-color: #1976d2; }
+  .slot-number { background: #e8f5e9; border-color: #388e3c; }
+  .slot-raw { background: #fce4ec; border-color: #c2185b; } 
+
+  .block-input {
+    background: transparent;
+    border: none;
+    padding: 0 2px;
+    font-size: 11px;
+    color: #333;
+    text-align: center;
+    font-family: 'Roboto', sans-serif;
+    outline: none;
+    min-width: 20px;
+    font-weight: 700;
+  }
+
+  .block-dropdown {
+    background: rgba(0,0,0,0.2);
+    color: #fff;
+    border: 1px solid rgba(0,0,0,0.4);
+    border-radius: 4px;
+    padding: 2px 4px;
+    font-size: 11px;
+    margin: 0 4px;
+    outline: none;
+    font-weight: 600;
+  }
+  .block-dropdown option { color: #333; }
+
+  #paletteOverlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.5);
+    display: none;
+    z-index: 100;
+    justify-content: flex-end;
+    flex-direction: column;
+    transition: opacity 0.2s;
+  }
+  
+  #palette {
+    background: #fff;
+    height: 60vh;
+    border-radius: 15px 15px 0 0;
+    display: flex;
+    flex-direction: column;
+    animation: slideUp 0.2s ease-out;
+  }
+
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+  .palette-header {
+    padding: 12px 15px;
+    background: #f0f0f0;
+    border-bottom: 1px solid #ddd;
+    border-radius: 15px 15px 0 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: bold;
+    color: #333;
+  }
+
+  .palette-content { display: flex; flex: 1; overflow: hidden; }
+
+  .palette-sidebar {
+    width: 120px;
+    background: #f5f5f5;
+    overflow-y: auto;
+    border-right: 1px solid #ddd;
+  }
+
+  .cat-tab {
+    padding: 12px 10px;
+    font-size: 12px;
+    color: #555;
+    border-left: 4px solid transparent;
+    cursor: pointer;
+    text-align: left;
+  }
+  .cat-tab.active { background: #fff; border-left-color: #0084c7; font-weight: bold; color: #0084c7; }
+
+  .palette-items {
+    flex: 1;
+    padding: 10px;
+    overflow-y: auto;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .palette-item {
+    background: #e0f7fa;
+    color: #006064;
+    padding: 8px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    border: 1px solid #b2ebf2;
+    cursor: grab;
+    font-weight: 600;
+  }
+
+  .fab {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 60px;
+    height: 60px;
+    background: #00bcd4;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 32px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    cursor: pointer;
+    z-index: 50;
+  }
+
+  #toastError {
+    position: fixed;
+    top: 60px; left: 50%;
+    transform: translateX(-50%);
+    background: #f44336;
+    color: white;
+    padding: 10px 20px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: bold;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+    z-index: 1000;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+    text-align: center;
+    width: 90%;
+    max-width: 300px;
+  }
+
+  #errorModal {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.7);
+    z-index: 2000;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+  .error-content {
+    background: #fff;
+    border-radius: 10px;
+    padding: 20px;
+    width: 100%;
+    max-width: 400px;
+    max-height: 80vh;
+    overflow-y: auto;
+  }
+  .error-content h2 { color: #f44336; margin-bottom: 15px; font-size: 18px; }
+  .error-content ul { padding-left: 20px; margin-bottom: 20px; }
+  .error-content li { margin-bottom: 8px; font-size: 14px; color: #333; }
+  .error-content button {
+    width: 100%; padding: 12px; background: #0084c7; color: white; border: none; border-radius: 6px; font-size: 14px; font-weight: bold;
+  }
+
+  #codeOverlay {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: #1e1e1e;
+    color: #d4d4d4;
+    z-index: 999;
+    display: none;
+    flex-direction: column;
+  }
+  #codeOverlay .header {
+    background: #2d2d2d; padding: 15px; color: white;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  #codeContent {
+    flex: 1; padding: 15px; overflow: auto;
+    font-family: 'Consolas', monospace; font-size: 13px; white-space: pre; line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <div></div>
+    <h1>script.lua</h1>
+    <div class="icons">
+      <svg id="btnUndo" onclick="undo()" class="disabled" viewBox="0 0 24 24"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg>
+      <svg id="btnRedo" onclick="redo()" class="disabled" viewBox="0 0 24 24"><path d="M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.65 0-8.58 3.03-9.96 7.22L3.9 16c1.05-3.19 4.05-5.5 7.6-5.5 1.95 0 3.73.72 5.12 1.88L13 16h9V7l-3.6 3.6z"/></svg>
+      <svg onclick="generateScript()" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+      <svg onclick="clearWorkspace()" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+    </div>
+  </div>
+
+  <div id="workspace"></div>
+  <div class="fab" onclick="togglePalette()">+</div>
+  
+  <div id="toastError">Erro!</div>
+
+  <div id="paletteOverlay" onclick="closePalette(event)">
+    <div id="palette" onclick="event.stopPropagation()">
+      <div class="palette-header">
+        <span>Adicionar Bloco</span>
+        <span style="cursor:pointer;color:#999;" onclick="togglePalette()">✖</span>
+      </div>
+      <div class="palette-content">
+        <div class="palette-sidebar" id="paletteCats"></div>
+        <div class="palette-items" id="paletteItems"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="errorModal">
+    <div class="error-content">
+      <h2>⚠️ Erros Encontrados</h2>
+      <ul id="errorList"></ul>
+      <button onclick="document.getElementById('errorModal').style.display='none'">Entendi</button>
+    </div>
+  </div>
+
+  <div id="codeOverlay">
+    <div class="header">
+      <span>Script Lua Gerado</span>
+      <button style="background:#0084c7;border:none;color:#fff;padding:5px 15px;border-radius:4px;" onclick="document.getElementById('codeOverlay').style.display='none'">Fechar</button>
+    </div>
+    <div id="codeContent"></div>
+  </div>
+
+<script>
+const GG_TYPES = [
+  { v: 'gg.TYPE_AUTO', t: 'AUTO' },
+  { v: 'gg.TYPE_BYTE', t: 'BYTE', min: -128, max: 255 },
+  { v: 'gg.TYPE_WORD', t: 'WORD', min: -32768, max: 65535 },
+  { v: 'gg.TYPE_DWORD', t: 'DWORD', min: -2147483648, max: 4294967295 },
+  { v: 'gg.TYPE_FLOAT', t: 'FLOAT' },
+  { v: 'gg.TYPE_DOUBLE', t: 'DOUBLE' },
+  { v: 'gg.TYPE_QWORD', t: 'QWORD' },
+  { v: 'gg.TYPE_XOR', t: 'XOR' }
+];
+
+const GG_SIGNS = ['gg.SIGN_EQUAL', 'gg.SIGN_NOT_EQUAL', 'gg.SIGN_GREATER_OR_EQUAL', 'gg.SIGN_LESS_OR_EQUAL', 'gg.SIGN_FUZZY_EQUAL', 'gg.SIGN_FUZZY_NOT_EQUAL', 'gg.SIGN_FUZZY_GREATER', 'gg.SIGN_FUZZY_LESS'];
+const GG_RANGES = ['gg.REGION_ANONYMOUS', 'gg.REGION_ASHMEM', 'gg.REGION_BAD', 'gg.REGION_CODE_APP', 'gg.REGION_CODE_SYS', 'gg.REGION_C_ALLOC', 'gg.REGION_C_BSS', 'gg.REGION_C_DATA', 'gg.REGION_C_HEAP', 'gg.REGION_JAVA', 'gg.REGION_JAVA_HEAP', 'gg.REGION_OTHER', 'gg.REGION_PPSSPP', 'gg.REGION_STACK', 'gg.REGION_VIDEO'];
+const IO_MODES = ['"r"', '"w"', '"a"', '"r+"', '"w+"', '"a+"', '"rb"', '"wb"'];
+
+const BLOCK_DEFS = {
+  'if': { cat: 'ctrl', label: 'if', shape: 'open', fields: [{k:'cond', type:'value', valType:'bool', val:'true'}] },
+  'while': { cat: 'ctrl', label: 'while', shape: 'open', fields: [{k:'cond', type:'value', valType:'bool', val:'true'}] },
+  'function': { cat: 'ctrl', label: 'to', shape: 'open', fields: [{k:'name', type:'text', val:'funcao'}] },
+  'callFunc': { cat: 'ctrl', label: 'call', fields: [{k:'name', type:'text', val:'funcao'}] },
+  'end': { cat: 'ctrl', label: 'end', shape: 'close', fields: [] },
+
+  'setVar': { cat: 'var', label: 'set', fields: [{k:'name', type:'text', val:'var'}, {k:'val', type:'value', valType:'any', val:'0'}] },
+  'print': { cat: 'var', label: 'print', fields: [{k:'val', type:'value', valType:'raw', val:'"Olá"'}] },
+  
+  'setRanges': { cat: 'func', label: 'setRanges', fields: [{k:'range', type:'select', val:'gg.REGION_ANONYMOUS', opts: GG_RANGES}] },
+  'searchNumber': { cat: 'func', label: 'searchNumber', fields: [
+    {k:'val', type:'value', valType:'string', val:'15;35;10;20::13'}, 
+    {k:'type', type:'select', val:'gg.TYPE_AUTO', opts: GG_TYPES.map(x=>x.v)},
+    {k:'sign', type:'select', val:'gg.SIGN_EQUAL', opts: GG_SIGNS}
+  ]},
+  'refineNumber': { cat: 'func', label: 'refineNumber', fields: [
+    {k:'val', type:'value', valType:'string', val:'1'}, 
+    {k:'type', type:'select', val:'gg.TYPE_AUTO', opts: GG_TYPES.map(x=>x.v)},
+    {k:'sign', type:'select', val:'gg.SIGN_EQUAL', opts: GG_SIGNS}
+  ]},
+  'getResults': { cat: 'func', label: 'getResults', fields: [{k:'val', type:'value', valType:'int', val:'500'}] },
+  'getResultsCount': { cat: 'func', label: 'getResultsCount()', fields: [] },
+  'editAll': { cat: 'func', label: 'editAll', fields: [
+    {k:'val', type:'value', valType:'string', val:'25;45;60;80'}, 
+    {k:'type', type:'select', val:'gg.TYPE_FLOAT', opts: GG_TYPES.map(x=>x.v)}
+  ]},
+  'clearResults': { cat: 'func', label: 'clearResults()', fields: [] },
+  'toast': { cat: 'func', label: 'toast', fields: [{k:'text', type:'value', valType:'string', val:'Activated'}] },
+  'sleep': { cat: 'func', label: 'sleep', fields: [{k:'ms', type:'value', valType:'int', val:'500'}] },
+  'alert': { cat: 'func', label: 'alert', fields: [{k:'text', type:'value', valType:'string', val:'Aviso'}] },
+  'setVisible': { cat: 'func', label: 'setVisible', fields: [{k:'v', type:'value', valType:'bool', val:'false'}] },
+
+  'ioOpen': { cat: 'lua', label: 'io.open', fields: [
+    {k:'file', type:'value', valType:'string', val:'/sdcard/file.txt'},
+    {k:'mode', type:'select', val:'"r"', opts: IO_MODES}
+  ]},
+  'ioRead': { cat: 'lua', label: 'file:read()', fields: [{k:'var', type:'text', val:'file'}] },
+  'ioClose': { cat: 'lua', label: 'file:close()', fields: [{k:'var', type:'text', val:'file'}] },
+  
+  'mathRandom': { cat: 'lua', label: 'math.random', fields: [{k:'min', type:'value', valType:'int', val:'1'}, {k:'max', type:'value', valType:'int', val:'100'}] },
+  'mathFloor': { cat: 'lua', label: 'math.floor', fields: [{k:'val', type:'value', valType:'string', val:'1.5'}] },
+  
+  'strLen': { cat: 'lua', label: 'string.len', fields: [{k:'val', type:'value', valType:'string', val:'texto'}] },
+  'strUpper': { cat: 'lua', label: 'string.upper', fields: [{k:'val', type:'value', valType:'string', val:'texto'}] },
+
+  'osTime': { cat: 'lua', label: 'os.time()', fields: [] },
+  'osDate': { cat: 'lua', label: 'os.date', fields: [{k:'format', type:'value', valType:'string', val:'%Y-%m-%d'}] },
+};
+
+const CATEGORIES = { 'ctrl': 'Controle', 'var': 'Variáveis', 'func': 'GameGuardian', 'lua': 'Lua Nativo' };
+
+let blocks = [];
+let dragInfo = null;
+let currentCat = 'var';
+let history = [];
+let historyIndex = -1;
+
+function saveHistory() {
+  if (historyIndex < history.length - 1) history = history.slice(0, historyIndex + 1);
+  history.push(JSON.stringify(blocks));
+  historyIndex++;
+  updateHistoryButtons();
+}
+
+function undo() {
+  if (historyIndex > 0) { historyIndex--; blocks = JSON.parse(history[historyIndex]); renderWorkspace(); updateHistoryButtons(); }
+}
+
+function redo() {
+  if (historyIndex < history.length - 1) { historyIndex++; blocks = JSON.parse(history[historyIndex]); renderWorkspace(); updateHistoryButtons(); }
+}
+
+function updateHistoryButtons() {
+  document.getElementById('btnUndo').className = historyIndex > 0 ? '' : 'disabled';
+  document.getElementById('btnRedo').className = historyIndex < history.length - 1 ? '' : 'disabled';
+}
+
+function validateWorkspace() {
+  let errors = [];
+  let openBlocks = 0;
+  let definedFunctions = [];
+  let openFiles = [];
+
+  blocks.forEach(b => {
+    if (b.type === 'function' && b.fields.name) definedFunctions.push(b.fields.name.trim());
+    if (b.type === 'ioOpen' && b.fields.file) openFiles.push(b.fields.file.split('/').pop().replace('.txt',''));
+  });
+
+  blocks.forEach((b, index) => {
+    const def = BLOCK_DEFS[b.type];
+
+    if (b.type === 'if' || b.type === 'while' || b.type === 'function') openBlocks++;
+    if (b.type === 'end') {
+      if (openBlocks > 0) openBlocks--;
+      else errors.push(`Bloco #${index + 1}: "end" sem bloco correspondente.`);
+    }
+
+    (def.fields || []).forEach(f => {
+      const val = b.fields[f.k];
+      if (val === undefined || val === null || val.toString().trim() === '') {
+        errors.push(`Bloco #${index + 1} (${def.label}): Campo "${f.k}" vazio.`);
+      }
+      if (f.valType === 'int' && isNaN(parseInt(val))) {
+        errors.push(`Bloco #${index + 1} (${def.label}): Campo "${f.k}" deve ser inteiro.`);
+      }
+    });
+
+    if (b.type === 'print' && b.fields.val) {
+      const v = b.fields.val.trim();
+      const hasQuotes = (v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"));
+      const isFunc = v.includes('(') && v.includes(')');
+      
+      if (!hasQuotes && !isFunc && !isNaN(parseFloat(v)) === false) {
+        errors.push(`Bloco #${index + 1} (print): Textos devem estar entre aspas (ex: "oi").`);
+      }
+    }
+
+    if ((b.type === 'searchNumber' || b.type === 'refineNumber' || b.type === 'editAll') && b.fields.val && b.fields.type) {
+      const typeObj = GG_TYPES.find(t => t.v === b.fields.type);
+      const inputVal = b.fields.val.trim();
+      
+      if (typeObj && typeObj.min !== undefined && inputVal !== '') {
+        let valPart = inputVal.includes('::') ? inputVal.split('::')[0] : inputVal;
+        let numList = valPart.includes(';') ? valPart.split(';') : [valPart];
+        
+        numList.forEach(valStr => {
+          const num = parseFloat(valStr);
+          if (!isNaN(num) && (num < typeObj.min || num > typeObj.max)) {
+            errors.push(`Bloco #${index + 1} (${def.label}): Valor "${num}" fora do limite de ${typeObj.t}.`);
+          }
+        });
+      }
+    }
+
+    if (['toast', 'alert', 'ioOpen', 'ioRead', 'ioClose', 'strLen', 'strUpper', 'osDate', 'setVar'].includes(b.type)) {
+      const strFields = ['text', 'file', 'var', 'val', 'format'];
+      strFields.forEach(key => {
+        if (b.fields[key] && b.fields[key].toString().includes('"')) {
+          errors.push(`Bloco #${index + 1} (${def.label}): O campo "${key}" não pode conter aspas duplas.`);
+        }
+      });
+    }
+
+    if (b.type === 'ioOpen' && b.fields.file && !b.fields.file.startsWith('/')) {
+      errors.push(`Bloco #${index + 1} (io.open): O caminho deve começar com "/".`);
+    }
+
+    if (b.type === 'callFunc') {
+      const funcName = (b.fields.name || '').trim();
+      if (!definedFunctions.includes(funcName)) {
+        errors.push(`Bloco #${index + 1} (call): Função "${funcName}" não definida.`);
+      }
+    }
+    if (b.type === 'getResults') {
+      const prev = blocks.slice(0, index).map(x => x.type);
+      if (!prev.includes('searchNumber') && !prev.includes('refineNumber')) {
+        errors.push(`Bloco #${index + 1} (getResults): Precisa de uma busca antes.`);
+      }
+    }
+    if (b.type === 'editAll') {
+      const prev = blocks.slice(0, index).map(x => x.type);
+      if (!prev.includes('getResults')) {
+        errors.push(`Bloco #${index + 1} (editAll): Precisa de getResults antes.`);
+      }
+    }
+
+    if (b.type === 'ioRead') {
+      const varName = (b.fields.var || '').trim();
+      if (!openFiles.includes(varName) && !openFiles.some(f => f.includes(varName))) {
+        errors.push(`Bloco #${index + 1} (io.read): O arquivo "${varName}" não foi aberto antes.`);
+      }
+    }
+  });
+
+  if (openBlocks > 0) errors.push(`Faltam ${openBlocks} blocos "end" para fechar.`);
+
+  return errors;
+}
+
+function createBlockData(typeKey) {
+  const def = BLOCK_DEFS[typeKey];
+  const block = { id: 'b_' + Date.now() + Math.random().toString(36).substr(2, 5), type: typeKey, fields: {}, children: [] };
+  (def.fields || []).forEach(f => block.fields[f.k] = f.val);
+  return block;
+}
+
+function findBlock(id) {
+  let found = null;
+  const search = (arr) => {
+    for (let b of arr) {
+      if (b.id === id) { found = b; return; }
+      search(b.children);
+    }
+  };
+  search(blocks);
+  return found;
+}
+
+function removeFromParent(id) {
+  const remove = (arr) => {
+    const idx = arr.findIndex(b => b.id === id);
+    if (idx > -1) { arr.splice(idx, 1); return true; }
+    for (let b of arr) { if (remove(b.children)) return true; }
+    return false;
+  };
+  remove(blocks);
+}
+
+const workspace = document.getElementById('workspace');
+
+workspace.ondragover = (e) => e.preventDefault();
+workspace.ondrop = (e) => {
+  e.preventDefault();
+  if (!dragInfo) return;
+  
+  if (dragInfo.type === 'new') {
+    blocks.push(createBlockData(dragInfo.typeKey));
+  } else {
+    removeFromParent(dragInfo.blockData.id);
+    blocks.push(dragInfo.blockData);
+  }
+  dragInfo = null;
+  renderWorkspace();
+  saveHistory();
+};
+
+function dropInNested(ev, parentId) {
+  ev.preventDefault();
+  ev.stopPropagation();
+  if (!dragInfo) return;
+  const parent = findBlock(parentId);
+  if (!parent) return;
+
+  if (dragInfo.type === 'new') {
+    parent.children.push(createBlockData(dragInfo.typeKey));
+  } else {
+    if (dragInfo.blockData.id === parentId) return;
+    removeFromParent(dragInfo.blockData.id);
+    parent.children.push(dragInfo.blockData);
+  }
+  dragInfo = null;
+  renderWorkspace();
+  saveHistory();
+}
+
+function startDragBlock(ev, id) {
+  const block = findBlock(id);
+  if (!block) return;
+  dragInfo = { type: 'move', blockData: block };
+  
+  const ghost = document.createElement('div');
+  ghost.className = 'block block-' + BLOCK_DEFS[block.type].cat;
+  ghost.textContent = BLOCK_DEFS[block.type].label;
+  ghost.style.position = 'fixed';
+  ghost.style.opacity = '0.8';
+  ghost.style.pointerEvents = 'none';
+  ghost.style.left = ev.clientX + 'px';
+  ghost.style.top = ev.clientY + 'px';
+  document.body.appendChild(ghost);
+  ev.dataTransfer.setDragImage(ghost, 20, 20);
+  setTimeout(() => ghost.remove(), 0);
+}
+
+function renderWorkspace() {
+  workspace.innerHTML = '';
+  if (blocks.length === 0) {
+    workspace.innerHTML = '<div style="color:#aaa; text-align:center; margin-top:50px; font-size:14px; width:100%;">Adicione blocos tocando no +</div>';
+    return;
+  }
+
+  const currentErrors = validateWorkspace();
+  const blockErrorsMap = {};
+  currentErrors.forEach(err => {
+    const match = err.match(/Bloco #(\d+)/);
+    if (match) {
+      const index = parseInt(match[1]) - 1;
+      if (!blockErrorsMap[index]) blockErrorsMap[index] = [];
+      blockErrorsMap[index].push(err);
+    }
+  });
+
+  const createBlockElement = (b, index) => {
+    const def = BLOCK_DEFS[b.type];
+    const isOpen = def.shape === 'open';
+    const isClose = def.shape === 'close';
+    
+    const wrapper = document.createElement('div');
+    wrapper.className = `block-wrapper ${isOpen ? 'is-c-shape' : ''}`;
+    wrapper.draggable = true;
+    wrapper.ondragstart = (e) => startDragBlock(e, b.id);
+    
+    const el = document.createElement('div');
+    let classes = `block block-${def.cat}`;
+    if (isOpen) classes += ' block-c-shape';
+    if (isClose) classes += ' block-end-style';
+    if (blockErrorsMap[index]) classes += ' has-error';
+    
+    el.className = classes;
+    
+    const rm = document.createElement('span');
+    rm.innerHTML = '✖';
+    rm.style.cssText = 'margin-left:auto; font-size:10px; opacity:0.6; padding:0 4px; cursor:pointer;';
+    rm.onclick = (e) => { e.stopPropagation(); removeFromParent(b.id); renderWorkspace(); saveHistory(); };
+
+    const content = document.createElement('div');
+    content.style.display = 'inline-flex';
+    content.style.alignItems = 'center';
+    content.style.flexWrap = 'wrap';
+    content.style.gap = '4px';
+
+    content.appendChild(document.createTextNode(def.label));
+
+    const fieldsDef = def.fields || [];
+    fieldsDef.forEach(f => {
+      if (f.type === 'text') {
+        const inp = document.createElement('input');
+        inp.className = 'block-input';
+        inp.value = b.fields[f.k];
+        inp.style.width = Math.max(30, inp.value.length * 7) + 'px';
+        inp.oninput = (e) => { b.fields[f.k] = e.target.value; inp.style.width = Math.max(30, e.target.value.length * 7) + 'px'; };
+        content.appendChild(inp);
+      } else if (f.type === 'select') {
+        const sel = document.createElement('select');
+        sel.className = 'block-dropdown';
+        f.opts.forEach(o => {
+          const opt = document.createElement('option');
+          opt.value = o; opt.textContent = o.replace('gg.', '');
+          sel.appendChild(opt);
+        });
+        sel.value = b.fields[f.k];
+        sel.onchange = (e) => { b.fields[f.k] = e.target.value; };
+        content.appendChild(sel);
+      } else if (f.type === 'value') {
+        const slot = document.createElement('div');
+        slot.className = `value-slot slot-${f.valType}`;
+        
+        const icon = document.createElement('span');
+        icon.style.cssText = 'margin-right:4px; font-size:10px; font-weight:bold; opacity:0.6;';
+        icon.textContent = f.valType === 'string' ? 'T' : (f.valType === 'raw' ? '?' : '#');
+        slot.appendChild(icon);
+
+        const inp = document.createElement('input');
+        inp.className = 'block-input';
+        inp.value = b.fields[f.k];
+        inp.style.width = Math.max(20, inp.value.length * 6) + 'px';
+        inp.oninput = (e) => { b.fields[f.k] = e.target.value; inp.style.width = Math.max(20, e.target.value.length * 6) + 'px'; };
+        slot.appendChild(inp);
+        content.appendChild(slot);
+      }
+    });
+
+    el.appendChild(content);
+    el.appendChild(rm);
+    wrapper.appendChild(el);
+
+    if (isOpen) {
+      const nested = document.createElement('div');
+      nested.className = 'nested-area';
+      nested.ondragover = (e) => e.preventDefault();
+      nested.ondrop = (e) => dropInNested(e, b.id);
+      
+      b.children.forEach((child, ci) => nested.appendChild(createBlockElement(child, ci)));
+      wrapper.appendChild(nested);
+    }
+
+    return wrapper;
+  };
+
+  blocks.forEach((b, i) => workspace.appendChild(createBlockElement(b, i)));
+}
+
+function generateScript() {
+  const errors = validateWorkspace();
+  if (errors.length > 0) {
+    const list = document.getElementById('errorList');
+    list.innerHTML = errors.map(e => `<li>${e}</li>`).join('');
+    document.getElementById('errorModal').style.display = 'flex';
+    renderWorkspace();
+    return;
+  }
+
+  let code = '';
+  const buildCode = (arr, indentLevel = 0) => {
+    const indent = '    '.repeat(indentLevel);
+    arr.forEach(b => {
+      const def = BLOCK_DEFS[b.type];
+      const f = b.fields || {};
+
+      switch(b.type) {
+        case 'if': code += `${indent}if ${f.cond || 'true'} then\n`; break;
+        case 'while': code += `${indent}while ${f.cond || 'true'} do\n`; break;
+        case 'function': code += `${indent}function ${f.name || 'func'}()\n`; break;
+        case 'end': code += `${indent}end\n`; break;
+        case 'callFunc': code += `${indent}${f.name || 'func'}()\n`; break;
+        case 'setVar': code += `${indent}${f.name || 'var'} = ${f.val || '0'}\n`; break;
+        case 'print': code += `${indent}print(${f.val})\n`; break;
+
+        case 'setRanges': code += `${indent}gg.setRanges(${f.range})\n`; break;
+        case 'searchNumber': code += `${indent}gg.searchNumber("${f.val}", ${f.type}, false, ${f.sign})\n`; break;
+        case 'refineNumber': code += `${indent}gg.refineNumber("${f.val}", ${f.type}, false, ${f.sign})\n`; break;
+        case 'getResults': code += `${indent}gg.getResults(${f.val})\n`; break;
+        case 'getResultsCount': code += `${indent}gg.getResultsCount()\n`; break;
+        case 'editAll': code += `${indent}gg.editAll("${f.val}", ${f.type})\n`; break;
+        case 'clearResults': code += `${indent}gg.clearResults()\n`; break;
+
+        case 'toast': code += `${indent}gg.toast("${f.text}")\n`; break;
+        case 'sleep': code += `${indent}gg.sleep(${f.ms})\n`; break;
+        case 'alert': code += `${indent}gg.alert("${f.text}")\n`; break;
+        case 'setVisible': code += `${indent}gg.setVisible(${f.v})\n`; break;
+
+        case 'ioOpen': {
+          const vName = f.file.split('/').pop().replace('.txt','');
+          code += `${indent}local ${vName} = io.open("${f.file}", ${f.mode})\n`; 
+          break;
+        }
+        case 'ioRead': code += `${indent}local content = ${f.var}:read("*a")\n`; break;
+        case 'ioClose': code += `${indent}${f.var}:close()\n`; break;
+
+        case 'mathRandom': code += `${indent}math.random(${f.min}, ${f.max})\n`; break;
+        case 'mathFloor': code += `${indent}math.floor(${f.val})\n`; break;
+
+        case 'strLen': code += `${indent}string.len("${f.val}")\n`; break;
+        case 'strUpper': code += `${indent}string.upper("${f.val}")\n`; break;
+
+        case 'osTime': code += `${indent}os.time()\n`; break;
+        case 'osDate': code += `${indent}os.date("${f.format}")\n`; break;
+
+        default: code += `${indent}-- Bloco ${b.type} sem gerador\n`;
+      }
+
+      if (def.shape === 'open') {
+        buildCode(b.children, indentLevel + 1);
+      }
+    });
+  };
+
+  buildCode(blocks);
+  document.getElementById('codeContent').textContent = code || '-- Nenhum bloco adicionado';
+  document.getElementById('codeOverlay').style.display = 'flex';
+}
+
+function togglePalette() {
+  const overlay = document.getElementById('paletteOverlay');
+  overlay.style.display = overlay.style.display === 'flex' ? 'none' : 'flex';
+  if (overlay.style.display === 'flex') {
+    renderPaletteCats();
+    renderPaletteItems();
+  }
+}
+
+function closePalette(e) {
+  if (e.target.id === 'paletteOverlay') togglePalette();
+}
+
+function renderPaletteCats() {
+  const container = document.getElementById('paletteCats');
+  container.innerHTML = '';
+  Object.keys(CATEGORIES).forEach(cat => {
+    const div = document.createElement('div');
+    div.className = 'cat-tab ' + (cat === currentCat ? 'active' : '');
+    div.textContent = CATEGORIES[cat];
+    div.onclick = () => { currentCat = cat; renderPaletteCats(); renderPaletteItems(); };
+    container.appendChild(div);
+  });
+}
+
+function renderPaletteItems() {
+  const container = document.getElementById('paletteItems');
+  container.innerHTML = '';
+  Object.keys(BLOCK_DEFS).forEach(key => {
+    if (BLOCK_DEFS[key].cat !== currentCat) return;
+    
+    const def = BLOCK_DEFS[key];
+    const div = document.createElement('div');
+    div.className = `palette-item block-${def.cat}`;
+    div.textContent = def.label;
+    div.draggable = true;
+    
+    div.ondragstart = (e) => {
+      dragInfo = { type: 'new', typeKey: key };
+      e.dataTransfer.setData('text/plain', key);
+      togglePalette();
+    };
+    
+    div.onclick = () => {
+      blocks.push(createBlockData(key));
+      renderWorkspace();
+      saveHistory();
+      togglePalette();
+    };
+    
+    container.appendChild(div);
+  });
+}
+
+function clearWorkspace() {
+  if (confirm('Apagar todos os blocos?')) {
+    blocks = [];
+    renderWorkspace();
+    saveHistory();
+  }
+}
+
+function initExample() {
+  const b1 = createBlockData('setRanges');
+  const b2 = createBlockData('searchNumber');
+  const b3 = createBlockData('getResults');
+  const b4 = createBlockData('editAll');
+  const b5 = createBlockData('toast');
+  
+  blocks.push(b1, b2, b3, b4, b5);
+  renderWorkspace();
+  saveHistory();
+}
+
+initExample();
+</script>
+</body>
+  </html>
